@@ -1,21 +1,31 @@
 # RAW Photo Cleanup
 
-A Windows batch script for photographers who keep JPEG exports under the same base names as their original RAW files. It checks only the files directly inside the two folders you select, not their subfolders. No installation or PowerShell is required.
+Move RAW originals without a matching final JPEG into a recoverable quarantine. The script scans files directly inside the two selected folders; it does not scan subfolders or alter JPEGs. Windows PowerShell 5.1 is included with Windows.
 
-**Back up your originals first.** Confirming the folder paths starts the cleanup. Unmatched files are deleted without going to the Recycle Bin. There is no preview, undo, or second confirmation.
+## Use
 
-## Usage
+Keep `raw-cleanup.bat` and `raw-cleanup.ps1` together. Double-click `raw-cleanup.bat`, then enter or drag in the final JPEG folder and original RAW folder. Review every `[CANDIDATE]` path in the preview. Type **MOVE** to move those files into a sibling `.raw-cleanup-quarantine` folder, or press Enter to cancel. No files are permanently deleted. The batch launcher uses `RemoteSigned` for its PowerShell process only; it does not change the machine's saved execution policy.
 
-1. Double-click `raw-cleanup.bat`.
-2. Enter or drag in the folder containing the final `.jpg` or `.jpeg` exports.
-3. Enter or drag in the folder containing the original RAW files.
-4. Check both paths. Enter `Y` to proceed or `N` to cancel.
+Matching is by exact base filename, ignoring case. `DSC_0123.jpg` keeps `DSC_0123.NEF` and `DSC_0123.xmp`; `DSC_0123-edit.jpg` does not match them. Supported original extensions: ARW, CR2, CR3, DNG, NEF, NRW, ORF, RAF, RW2, PEF, SRW, and XMP. Hidden files are included. The script stops if it finds no JPEGs or no RAW/XMP base name matches any JPEG, to catch a likely wrong-folder or naming mistake.
 
-For example, `DSC_0123.jpg` keeps `DSC_0123.NEF` and `DSC_0123.xmp`. An export named `DSC_0123-edit.jpg` does **not** match those originals. If the JPEG folder is empty of JPEGs, the script stops. If it contains JPEGs but none of their names match, all supported files in the RAW folder are candidates for deletion.
+Each run gets its own quarantine directory and `manifest.csv` containing original and quarantine paths. **Check the quarantine before removing it manually.** Moving a file back will fail safely if a file with the same original path already exists.
 
-Supported extensions in the RAW folder: `.arw`, `.cr2`, `.cr3`, `.dng`, `.nef`, `.nrw`, `.orf`, `.raf`, `.rw2`, `.pef`, `.srw`, and `.xmp`. XMP sidecars follow the same deletion rule as the photos.
+## Command line
 
-## Known limitations
+Run these in Windows PowerShell from the repository folder:
 
-- Avoid paths and filenames containing `!`: batch delayed expansion can change how these names are read.
-- The final deletion count includes attempted deletions. Check the output for warnings about files that could not be deleted.
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\raw-cleanup.ps1 -JpegFolder 'C:\Job\Final JPEG' -RawFolder 'D:\Job\Original RAW' -PreviewOnly
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\raw-cleanup.ps1 -JpegFolder 'C:\Job\Final JPEG' -RawFolder 'D:\Job\Original RAW'
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\raw-cleanup.ps1 -RestoreFrom 'D:\Job\.raw-cleanup-quarantine\RUN_ID\manifest.csv'
+```
+
+The second command previews the candidates and asks for `MOVE`. For an explicitly authorized unattended run, add `-Apply` to skip the prompt; it still prints the plan. Paths containing spaces and `!` are supported. If your machine blocks unsigned PowerShell scripts, inspect the `.ps1` file and follow your organization's script policy.
+
+## Limits
+
+- A matching JPEG is identified only by filename, not image content or metadata.
+- The preview is a snapshot; avoid editing either folder between preview and confirmation.
+- Files are moved within the same parent location when possible, but a failed move is reported and is not counted as successful. Exit code `2` means at least one candidate failed; `1` means input or scan error.
+- `manifest.csv` lists planned moves. During recovery, the script checks which files are actually in quarantine and skips the others.
+
